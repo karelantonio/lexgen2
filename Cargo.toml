@@ -1,0 +1,7 @@
+[package]
+name = "lexgen2"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+getopt = { git = "https://github.com/karelantonio/getopt", version = "0.1.0" }
