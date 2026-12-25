@@ -47,6 +47,18 @@ impl<'a> Display for MealyMachineAsTxt<'a> {
                     char::from_u32(edge.when as u32).unwrap(),
                     edge.to
                 )?;
+
+                for outp in edge.actions.iter() {
+                    writeln!(f, "\t\tACTION {outp}")?;
+                }
+            }
+            if let Some(def) = &nod.default {
+                writeln!(f, "\tDEFAULT GOTO {}", def.to)?;
+                for outp in def.actions.iter() {
+                    writeln!(f, "\t\tACTION {outp}")?;
+                }
+            } else {
+                writeln!(f, "\tDEFAULT ABORT")?;
             }
         }
 
