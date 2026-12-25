@@ -43,7 +43,7 @@ impl Atom {
                 m.state_mut(acc).isfinal = true;
                 m.state_mut(m.initial)
                     .edges
-                    .push(ndfa::Edge::simple_edge(acc, *c));
+                    .push(ndfa::Edge::simple_edge(acc, *c as usize));
                 m
             }
             Atom::Class(class_ex) => {
@@ -55,7 +55,7 @@ impl Atom {
                     // [^abc]
                     let rej = m.new_state();
                     m.state_mut(m.initial).edges = class_ex.simple_edges(rej);
-                    m.state_mut(m.initial).defaultedge = Some(ndfa::DefaultEdge::simple(acc, 0));
+                    m.state_mut(m.initial).defaultedge = Some(ndfa::DefaultEdge::simple(acc));
                 } else {
                     // [a-b]
                     m.state_mut(m.initial).edges = class_ex.simple_edges(acc);
@@ -64,6 +64,7 @@ impl Atom {
             }
             Atom::Group(atoms) => {
                 let mut m = AlmostMealyMachine::new();
+                m.state_mut(m.initial).isfinal = true;
                 for atom in atoms.iter() {
                     m = m.seq(&atom.to_ndfa());
                 }
@@ -90,12 +91,12 @@ impl ClassEx {
         let mut bld = vec![];
 
         for &chr in self.singles.iter() {
-            bld.push(ndfa::Edge::simple_edge(to, chr));
+            bld.push(ndfa::Edge::simple_edge(to, chr as usize));
         }
 
         for rg in self.ranges.iter() {
             for chr in rg.clone() {
-                bld.push(ndfa::Edge::simple_edge(to, chr));
+                bld.push(ndfa::Edge::simple_edge(to, chr as usize));
             }
         }
 
