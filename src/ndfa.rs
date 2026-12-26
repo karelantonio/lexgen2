@@ -394,7 +394,23 @@ impl<'a> Display for AlmostMealyMachineAsTxt<'a> {
                         char::from_u32(edge.when as u32).unwrap(),
                         edge.to
                     )?;
+                    for out in &edge.output {
+                        writeln!(f, "\t\tACTION {}", out)?;
+                    }
                 }
+            }
+
+            if let Some(def) = &nod.defaultedge {
+                if def.epsilon {
+                    writeln!(f, "\tDEFAULT EPSILON GOTO {}", def.to)?;
+                } else {
+                    writeln!(f, "\tDEFAULT GOTO {}", def.to)?;
+                    for out in &def.output {
+                        writeln!(f, "\t\tACTION {}", out)?;
+                    }
+                }
+            } else {
+                writeln!(f, "\tDEFAULT ABORT")?;
             }
         }
 
