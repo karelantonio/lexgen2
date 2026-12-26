@@ -68,12 +68,11 @@ fn main() -> Result<(), ErrMsg> {
     let rules = rules::parse_rules(&txt);
 
     // Build the automata
-    let mut machine = ndfa::AlmostMealyMachine::new();
+    let mut machine = ndfa::AlmostMooreMachine::new();
     // recognize the end of file
     let done = machine.new_state();
     machine.state_mut(done).isfinal = true;
     machine.state_mut(machine.initial).edges.push(Edge {
-        output: vec![0],
         to: done,
         when: 0,
         epsilon: false,
@@ -111,16 +110,6 @@ fn main() -> Result<(), ErrMsg> {
                 continue;
             }
 
-            // do the actions
-            for i in edge.actions.iter() {
-                println!("DO {i}");
-            }
-
-            if edge.actions.first() == Option::Some(&0usize) {
-                println!("STOP (found action 0)");
-                break 'mainloop;
-            }
-
             println!("GOTO {}", edge.to);
             id = edge.to;
 
@@ -131,15 +120,6 @@ fn main() -> Result<(), ErrMsg> {
             println!("STOP (no output edge found)");
             break;
         };
-
-        for act in def.actions.iter() {
-            println!("DO {act}");
-        }
-
-        if def.actions.first() == Option::Some(&0usize) {
-            println!("STOP (found action 0)");
-            break;
-        }
 
         println!("GOTO {}", def.to);
         id = def.to;

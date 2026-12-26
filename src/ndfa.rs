@@ -6,12 +6,12 @@ use std::{
 use crate::dfa;
 
 #[derive(Debug, Clone)]
-pub struct AlmostMealyMachine {
+pub struct AlmostMooreMachine {
     pub states: Vec<State>,
     pub initial: usize,
 }
 
-impl AlmostMealyMachine {
+impl AlmostMooreMachine {
     pub fn new() -> Self {
         Self {
             states: vec![State::default()],
@@ -50,7 +50,6 @@ impl AlmostMealyMachine {
             st.edges.push(Edge::epsilon(self.initial));
             assert!(st.defaultedge.is_none());
             st.defaultedge = Some(DefaultEdge {
-                output: vec![emit],
                 to: self.initial,
                 epsilon: false,
             });
@@ -104,7 +103,7 @@ impl AlmostMealyMachine {
         &mut self.states[id]
     }
 
-    pub fn to_dfa(&self) -> dfa::MealyMachine {
+    pub fn to_dfa(&self) -> dfa::MooreMachine {
         ToDfa {
             ndfa: self,
             cache: Default::default(),
@@ -119,11 +118,13 @@ pub struct State {
     pub isfinal: bool,
     pub edges: Vec<Edge>,
     pub defaultedge: Option<DefaultEdge>,
+    pub label: Option<usize>,
 }
 
 impl State {
     pub fn offset(&self, off: usize) -> Self {
         Self {
+            label: self.label.clone(),
             isfinal: self.isfinal,
             edges: self.edges.iter().map(|e| e.offset(off)).collect(),
             defaultedge: self.defaultedge.as_ref().map(|e| e.offset(off)),
@@ -133,7 +134,6 @@ impl State {
 
 #[derive(Default, Debug, Clone)]
 pub struct Edge {
-    pub output: Vec<usize>,
     pub to: usize,
     pub when: usize,
     pub epsilon: bool,
@@ -142,7 +142,6 @@ pub struct Edge {
 impl Edge {
     pub fn offset(&self, off: usize) -> Self {
         Self {
-            output: Vec::new(),
             to: self.to + off,
             when: self.when,
             epsilon: self.epsilon,
@@ -151,7 +150,6 @@ impl Edge {
 
     pub fn epsilon(to: usize) -> Self {
         Self {
-            output: Vec::new(),
             to,
             when: 0,
             epsilon: true,
@@ -161,7 +159,6 @@ impl Edge {
     pub fn simple_edge(to: usize, c: usize) -> Self {
         Self {
             to,
-            output: Vec::new(),
             when: c,
             epsilon: false,
         }
@@ -170,7 +167,6 @@ impl Edge {
 
 #[derive(Default, Debug, Clone)]
 pub struct DefaultEdge {
-    pub output: Vec<usize>,
     pub to: usize,
     pub epsilon: bool,
 }
@@ -178,23 +174,18 @@ pub struct DefaultEdge {
 impl DefaultEdge {
     pub fn offset(&self, off: usize) -> Self {
         Self {
-            output: self.output.clone(),
             to: self.to + off,
             epsilon: self.epsilon,
         }
     }
 
     pub fn simple(to: usize) -> Self {
-        Self {
-            output: Vec::new(),
-            to,
-            epsilon: false,
-        }
+        Self { to, epsilon: false }
     }
 }
 
 struct ToDfa<'a> {
-    ndfa: &'a AlmostMealyMachine,
+    ndfa: &'a AlmostMooreMachine,
     cache: HashMap<BTreeSet<usize>, usize>,
     states: Vec<dfa::State>,
 }
@@ -205,22 +196,10 @@ enum SetToState {
 }
 
 impl<'a> ToDfa<'a> {
-    pub fn transform(mut self) -> dfa::MealyMachine {
+    pub fn transform(mut self) -> dfa::MooreMachine {
         let id = self.build_recursive(BTreeSet::from([self.ndfa.initial]));
 
-        // remove dupd outputs on edges and sort them
-        for st in self.states.iter_mut() {
-            for edge in st.edges.iter_mut() {
-                edge.actions.sort_unstable();
-                edge.actions.dedup();
-            }
-            if let Some(def) = &mut st.default {
-                def.actions.sort_unstable();
-                def.actions.dedup();
-            }
-        }
-
-        dfa::MealyMachine {
+        dfa::MooreMachine {
             states: self.states,
             initial: id,
         }
@@ -247,7 +226,6 @@ impl<'a> ToDfa<'a> {
         // For each edge label see where that takes us
         for lbl in labels.into_iter() {
             let mut nextnodes = BTreeSet::new();
-            let mut actions = Vec::new();
             for node in nods.iter().copied() {
                 let mut found = false;
                 let st = self.ndfa.state(node);
@@ -256,7 +234,6 @@ impl<'a> ToDfa<'a> {
                         continue;
                     }
                     nextnodes.insert(edge.to);
-                    actions.extend(&edge.output);
                     found = true;
                 }
 
@@ -268,20 +245,17 @@ impl<'a> ToDfa<'a> {
                     && !def.epsilon
                 {
                     nextnodes.insert(def.to);
-                    actions.extend(&def.output);
                 }
             }
             let toid = self.build_recursive(nextnodes);
             self.state_mut(id).edges.push(dfa::Edge {
                 to: toid,
                 when: lbl,
-                actions,
             });
         }
 
         // Now the default edges
         let mut tos = BTreeSet::new();
-        let mut outps = Vec::new();
 
         for nod in nods.iter().copied() {
             let st = self.ndfa.state(nod);
@@ -295,7 +269,6 @@ impl<'a> ToDfa<'a> {
             }
 
             tos.insert(edge.to);
-            outps.extend(edge.output.iter().copied());
         }
 
         if tos.len() == 0 {
@@ -305,10 +278,7 @@ impl<'a> ToDfa<'a> {
         let toid = self.build_recursive(tos);
 
         // Add the default edge
-        self.state_mut(id).default = Some(dfa::DefaultEdge {
-            to: toid,
-            actions: outps,
-        });
+        self.state_mut(id).default = Some(dfa::DefaultEdge { to: toid });
 
         id
     }
@@ -389,7 +359,7 @@ impl<'a> ToDfa<'a> {
 }
 
 pub struct AlmostMealyMachineAsTxt<'a> {
-    m: &'a AlmostMealyMachine,
+    m: &'a AlmostMooreMachine,
 }
 
 impl<'a> Display for AlmostMealyMachineAsTxt<'a> {
@@ -397,6 +367,9 @@ impl<'a> Display for AlmostMealyMachineAsTxt<'a> {
         writeln!(f, "INITIAL: {}", self.m.initial)?;
         for (i, nod) in self.m.states.iter().enumerate() {
             writeln!(f, "STATE {i}:")?;
+            if let Some(lbl) = &nod.label {
+                write!(f, "\tLABEL {}", lbl)?;
+            }
             for edge in nod.edges.iter() {
                 if edge.epsilon {
                     writeln!(f, "\tEDGE EPSILON -> {}", edge.to)?;
@@ -407,9 +380,6 @@ impl<'a> Display for AlmostMealyMachineAsTxt<'a> {
                         char::from_u32(edge.when as u32).unwrap(),
                         edge.to
                     )?;
-                    for out in &edge.output {
-                        writeln!(f, "\t\tACTION {}", out)?;
-                    }
                 }
             }
 
@@ -418,9 +388,6 @@ impl<'a> Display for AlmostMealyMachineAsTxt<'a> {
                     writeln!(f, "\tDEFAULT EPSILON GOTO {}", def.to)?;
                 } else {
                     writeln!(f, "\tDEFAULT GOTO {}", def.to)?;
-                    for out in &def.output {
-                        writeln!(f, "\t\tACTION {}", out)?;
-                    }
                 }
             } else {
                 writeln!(f, "\tDEFAULT ABORT")?;

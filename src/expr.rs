@@ -1,6 +1,6 @@
 use std::{ops::RangeInclusive, str::Chars};
 
-use crate::ndfa::{self, AlmostMealyMachine};
+use crate::ndfa::{self, AlmostMooreMachine};
 
 #[derive(Debug, Clone)]
 pub enum Atom {
@@ -35,10 +35,10 @@ pub struct ClassEx {
 }
 
 impl Atom {
-    pub fn to_ndfa(&self) -> ndfa::AlmostMealyMachine {
+    pub fn to_ndfa(&self) -> ndfa::AlmostMooreMachine {
         match self {
             Atom::Char(c) => {
-                let mut m = AlmostMealyMachine::new();
+                let mut m = AlmostMooreMachine::new();
                 let acc = m.new_state();
                 m.state_mut(acc).isfinal = true;
                 m.state_mut(m.initial)
@@ -47,7 +47,7 @@ impl Atom {
                 m
             }
             Atom::Class(class_ex) => {
-                let mut m = ndfa::AlmostMealyMachine::new();
+                let mut m = ndfa::AlmostMooreMachine::new();
                 let acc = m.new_state();
                 m.state_mut(acc).isfinal = true;
 
@@ -63,7 +63,7 @@ impl Atom {
                 m
             }
             Atom::Group(atoms) => {
-                let mut m = AlmostMealyMachine::new();
+                let mut m = AlmostMooreMachine::new();
                 m.state_mut(m.initial).isfinal = true;
                 for atom in atoms.iter() {
                     m = m.seq(&atom.to_ndfa());
