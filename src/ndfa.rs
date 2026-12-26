@@ -214,30 +214,50 @@ impl<'a> ToDfa<'a> {
             SetToState::New(id) => id,
         };
 
-        // Collect all edge & destination
-        let mut edges: BTreeMap<usize, (BTreeSet<_>, Vec<usize>)> = BTreeMap::new();
+        // Collect all edge labels
+        let mut labels: BTreeSet<usize> = BTreeSet::new();
         for node in nods.iter().copied() {
             let st = self.ndfa.state(node);
             for edge in st.edges.iter() {
                 if edge.epsilon {
                     continue;
                 }
-                if let Some((lblto, lblout)) = edges.get_mut(&edge.when) {
-                    lblto.insert(edge.to);
-                    lblout.extend(edge.output.iter());
-                } else {
-                    edges.insert(edge.when, (BTreeSet::from([edge.to]), edge.output.clone()));
-                }
+                labels.insert(edge.when);
             }
         }
 
         // For each edge label see where that takes us
-        for (lbl, (nodes, outps)) in edges.into_iter() {
-            let toid = self.build_recursive(nodes);
+        for lbl in labels.into_iter() {
+            let mut nextnodes = BTreeSet::new();
+            let mut actions = Vec::new();
+            for node in nods.iter().copied() {
+                let mut found = false;
+                let st = self.ndfa.state(node);
+                for edge in st.edges.iter() {
+                    if edge.epsilon || edge.when != lbl {
+                        continue;
+                    }
+                    nextnodes.insert(edge.to);
+                    actions.extend(&edge.output);
+                    found = true;
+                }
+
+                if found {
+                    continue;
+                }
+
+                if let Some(def) = &st.defaultedge
+                    && !def.epsilon
+                {
+                    nextnodes.insert(def.to);
+                    actions.extend(&def.output);
+                }
+            }
+            let toid = self.build_recursive(nextnodes);
             self.state_mut(id).edges.push(dfa::Edge {
                 to: toid,
                 when: lbl,
-                actions: outps,
+                actions,
             });
         }
 

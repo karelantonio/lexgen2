@@ -16,16 +16,21 @@ use crate::ndfa::Edge;
 fn main() -> Result<(), ErrMsg> {
     let cmd = Parser::new([
         opth('h', "Print this help message"),
+        opth('n', "Print the intermediate ndfa"),
         argh("file", "File containing the rules"),
     ]);
 
     let mut fname = Option::None;
+    let mut print_ndfa = false;
 
     for opt in cmd.parse() {
         match opt {
             Item::Opt('h', _) => {
                 println!("{}", cmd.usage());
                 return Ok(());
+            }
+            Item::Opt('n', _) => {
+                print_ndfa = true;
             }
             Item::Arg(arg) if fname.is_none() => fname = Option::Some(arg),
             Item::Arg(arg) => {
@@ -58,10 +63,11 @@ fn main() -> Result<(), ErrMsg> {
     // Build the automata
     let mut machine = ndfa::AlmostMealyMachine::new();
     // recognize the end of file
-    let init = machine.initial;
-    machine.state_mut(init).edges.push(Edge {
+    let done = machine.new_state();
+    machine.state_mut(done).isfinal = true;
+    machine.state_mut(machine.initial).edges.push(Edge {
         output: vec![0],
-        to: init,
+        to: done,
         when: 0,
         epsilon: false,
     });
@@ -70,6 +76,10 @@ fn main() -> Result<(), ErrMsg> {
             msg: format!("{e}: {}", rule.rule),
         })?;
         machine = machine.add_rule(&ex.to_ndfa(), i + 1);
+    }
+
+    if print_ndfa {
+        eprintln!("Non deterministic automata:\n{}", machine.repr());
     }
 
     // // Convert to DFA
