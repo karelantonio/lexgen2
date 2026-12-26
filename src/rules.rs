@@ -33,4 +33,7 @@ fn parse_rules_rec<'a>(mut lines: Lines<'a>, outp: &mut Vec<Rule<'a>>) {
         rule: line,
         actions,
     });
+
+    // this should be TCO'd
+    parse_rules_rec(lines, outp);
 }
