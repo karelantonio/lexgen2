@@ -1,4 +1,5 @@
 mod dfa;
+mod exgen;
 mod expr;
 mod ndfa;
 mod rules;
@@ -16,6 +17,11 @@ fn main() -> Result<(), ErrMsg> {
         opth('h', "Print this help message"),
         opth('n', "Print the intermediate ndfa"),
         optvh(
+            'e',
+            "LANG",
+            "Write to stderr a small example in the given language (Possible languages: C)",
+        ),
+        optvh(
             's',
             "TEST",
             "Simulate the final automata against the given string",
@@ -26,6 +32,7 @@ fn main() -> Result<(), ErrMsg> {
     let mut fname = Option::None;
     let mut print_ndfa = false;
     let mut sim = Option::None;
+    let mut exlang = Option::None;
 
     for opt in cmd.parse() {
         match opt {
@@ -37,6 +44,12 @@ fn main() -> Result<(), ErrMsg> {
                 print_ndfa = true;
             }
             Item::Opt('s', sample) => sim = Option::Some(sample),
+            Item::Opt('e', ex) => {
+                let Some(ex) = exgen::example(&ex) else {
+                    return Err(warn_usage(&cmd, format!("unknown language: {ex}")));
+                };
+                exlang = Some(ex);
+            }
             Item::Arg(arg) if fname.is_none() => fname = Option::Some(arg),
             Item::Arg(arg) => {
                 return Err(warn_usage(&cmd, format!("unexpected argument: {}", arg)));
@@ -67,7 +80,7 @@ fn main() -> Result<(), ErrMsg> {
 
     // Build the automata
     let mut machine = ndfa::AlmostMooreMachine::new();
-    for (i, rule) in rules.into_iter().enumerate() {
+    for (i, rule) in rules.iter().enumerate() {
         let ex = expr::parse_expr(rule.rule).map_err(|e| ErrMsg {
             msg: format!("{e}: {}", rule.rule),
         })?;
@@ -84,12 +97,21 @@ fn main() -> Result<(), ErrMsg> {
     // // Print the machine
     println!("{}", machine.repr());
 
-    let Some(sim) = sim else {
-        return Ok(());
-    };
+    if let Some(sim) = sim {
+        simulate(&machine, &sim);
+    }
 
+    if let Some(ex) = exlang {
+        eprintln!("{}", exgen::display(ex.as_ref(), &machine, &rules));
+    }
+
+    // Ok(())
+    Ok(())
+}
+
+fn simulate(machine: &dfa::MooreMachine, txt: &str) {
     let mut id = machine.initial;
-    let mut chrs = sim.chars();
+    let mut chrs = txt.chars();
     'mainloop: loop {
         // lookup that edge
         let c = chrs.next().map(|c| c as usize).unwrap_or(0);
@@ -120,9 +142,6 @@ fn main() -> Result<(), ErrMsg> {
         println!("GOTO {}", def.to);
         id = def.to;
     }
-
-    // Ok(())
-    Ok(())
 }
 
 fn warn_usage(cmd: &Parser, msg: String) -> ErrMsg {
