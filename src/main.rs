@@ -9,7 +9,7 @@ use std::{
     io,
 };
 
-use getopt::{Item, Parser, argh, opth};
+use getopt::{Item, Parser, argh, opth, optvh};
 
 use crate::ndfa::Edge;
 
@@ -17,11 +17,17 @@ fn main() -> Result<(), ErrMsg> {
     let cmd = Parser::new([
         opth('h', "Print this help message"),
         opth('n', "Print the intermediate ndfa"),
+        optvh(
+            's',
+            "TEST",
+            "Simulate the final automata against the given string",
+        ),
         argh("file", "File containing the rules"),
     ]);
 
     let mut fname = Option::None;
     let mut print_ndfa = false;
+    let mut sim = Option::None;
 
     for opt in cmd.parse() {
         match opt {
@@ -32,6 +38,7 @@ fn main() -> Result<(), ErrMsg> {
             Item::Opt('n', _) => {
                 print_ndfa = true;
             }
+            Item::Opt('s', sample) => sim = Option::Some(sample),
             Item::Arg(arg) if fname.is_none() => fname = Option::Some(arg),
             Item::Arg(arg) => {
                 return Err(warn_usage(&cmd, format!("unexpected argument: {}", arg)));
@@ -87,6 +94,56 @@ fn main() -> Result<(), ErrMsg> {
 
     // // Print the machine
     println!("{}", machine.repr());
+
+    let Some(sim) = sim else {
+        return Ok(());
+    };
+
+    let mut id = machine.initial;
+    let mut chrs = sim.chars();
+    'mainloop: loop {
+        // lookup that edge
+        let c = chrs.next().map(|c| c as usize).unwrap_or(0);
+
+        let st = &machine.states[id];
+        for edge in st.edges.iter() {
+            if edge.when != c as usize {
+                continue;
+            }
+
+            // do the actions
+            for i in edge.actions.iter() {
+                println!("DO {i}");
+            }
+
+            if edge.actions.first() == Option::Some(&0usize) {
+                println!("STOP (found action 0)");
+                break 'mainloop;
+            }
+
+            println!("GOTO {}", edge.to);
+            id = edge.to;
+
+            continue 'mainloop;
+        }
+
+        let Some(def) = &st.default else {
+            println!("STOP (no output edge found)");
+            break;
+        };
+
+        for act in def.actions.iter() {
+            println!("DO {act}");
+        }
+
+        if def.actions.first() == Option::Some(&0usize) {
+            println!("STOP (found action 0)");
+            break;
+        }
+
+        println!("GOTO {}", def.to);
+        id = def.to;
+    }
 
     // Ok(())
     Ok(())
