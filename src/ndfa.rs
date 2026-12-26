@@ -36,6 +36,23 @@ impl AlmostMealyMachine {
         self
     }
 
+    pub fn add_rule(mut self, other: &Self, emit: usize) -> Self {
+        let off = self.append(other);
+        self.state_mut(self.initial)
+            .edges
+            .push(Edge::epsilon(off + other.initial));
+        for st in &mut self.states[off..] {
+            st.edges.push(Edge::epsilon(self.initial));
+            assert!(st.defaultedge.is_none());
+            st.defaultedge = Some(DefaultEdge {
+                output: vec![emit],
+                to: self.initial,
+                epsilon: false,
+            });
+        }
+        self
+    }
+
     pub fn seq(mut self, other: &Self) -> Self {
         let id = self.states.len();
         for st in self.states.iter_mut() {
@@ -289,6 +306,8 @@ impl<'a> ToDfa<'a> {
                 defs.push(def.clone());
             }
         }
+
+        self.cache.insert(nods.clone(), id);
 
         SetToState::New(id)
     }

@@ -1,8 +1,9 @@
 use std::str::Lines;
 
+#[derive(Debug)]
 pub struct Rule<'a> {
-    rule: &'a str,
-    actions: Vec<&'a str>,
+    pub rule: &'a str,
+    pub actions: Vec<&'a str>,
 }
 
 pub fn parse_rules<'a>(txt: &'a str) -> Vec<Rule<'a>> {
