@@ -207,6 +207,19 @@ enum SetToState {
 impl<'a> ToDfa<'a> {
     pub fn transform(mut self) -> dfa::MealyMachine {
         let id = self.build_recursive(BTreeSet::from([self.ndfa.initial]));
+
+        // remove dupd outputs on edges and sort them
+        for st in self.states.iter_mut() {
+            for edge in st.edges.iter_mut() {
+                edge.actions.sort_unstable();
+                edge.actions.dedup();
+            }
+            if let Some(def) = &mut st.default {
+                def.actions.sort_unstable();
+                def.actions.dedup();
+            }
+        }
+
         dfa::MealyMachine {
             states: self.states,
             initial: id,
