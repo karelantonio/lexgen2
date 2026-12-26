@@ -42,6 +42,11 @@ impl AlmostMealyMachine {
             .edges
             .push(Edge::epsilon(off + other.initial));
         for st in &mut self.states[off..] {
+            if !st.isfinal {
+                continue;
+            }
+            st.isfinal = false;
+
             st.edges.push(Edge::epsilon(self.initial));
             assert!(st.defaultedge.is_none());
             st.defaultedge = Some(DefaultEdge {
