@@ -9,6 +9,7 @@ pub struct MooreMachine {
 #[derive(Debug, Clone)]
 pub struct State {
     pub edges: Vec<Edge>,
+    pub label: Option<usize>,
     pub default: Option<DefaultEdge>,
 }
 
@@ -24,20 +25,23 @@ pub struct DefaultEdge {
 }
 
 impl MooreMachine {
-    pub fn repr(&self) -> MealyMachineAsTxt<'_> {
-        MealyMachineAsTxt { m: self }
+    pub fn repr(&self) -> MooreMachineAsTxt<'_> {
+        MooreMachineAsTxt { m: self }
     }
 }
 
-pub struct MealyMachineAsTxt<'a> {
+pub struct MooreMachineAsTxt<'a> {
     m: &'a MooreMachine,
 }
 
-impl<'a> Display for MealyMachineAsTxt<'a> {
+impl<'a> Display for MooreMachineAsTxt<'a> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "INITIAL: {}", self.m.initial)?;
         for (i, nod) in self.m.states.iter().enumerate() {
             writeln!(f, "STATE {i}:")?;
+            if let Some(lbl) = &nod.label {
+                writeln!(f, "\tLABEL {lbl}")?;
+            }
             for edge in nod.edges.iter() {
                 writeln!(
                     f,

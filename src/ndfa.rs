@@ -19,8 +19,8 @@ impl AlmostMooreMachine {
         }
     }
 
-    pub fn repr(&self) -> AlmostMealyMachineAsTxt<'_> {
-        AlmostMealyMachineAsTxt { m: self }
+    pub fn repr(&self) -> AlmostMooreMachineAsTxt<'_> {
+        AlmostMooreMachineAsTxt { m: self }
     }
 
     pub fn append(&mut self, other: &Self) -> usize {
@@ -36,11 +36,15 @@ impl AlmostMooreMachine {
         self
     }
 
-    pub fn add_rule(mut self, other: &Self, emit: usize) -> Self {
+    pub fn add_rule(mut self, other: &Self, label: usize) -> Self {
         let off = self.append(other);
-        self.state_mut(self.initial)
+        let init = self.initial;
+        self.state_mut(init)
             .edges
             .push(Edge::epsilon(off + other.initial));
+        self.state_mut(off + other.initial)
+            .edges
+            .push(Edge::epsilon(init));
         for st in &mut self.states[off..] {
             if !st.isfinal {
                 continue;
@@ -48,11 +52,8 @@ impl AlmostMooreMachine {
             st.isfinal = false;
 
             st.edges.push(Edge::epsilon(self.initial));
-            assert!(st.defaultedge.is_none());
-            st.defaultedge = Some(DefaultEdge {
-                to: self.initial,
-                epsilon: false,
-            });
+            assert!(st.label.is_none());
+            st.label = Some(label);
         }
         self
     }
@@ -211,6 +212,20 @@ impl<'a> ToDfa<'a> {
             SetToState::New(id) => id,
         };
 
+        // Collect which label do we have
+        // TODO: Add option to abort on conflict
+        let mut lbl = Option::<usize>::None;
+        for nod in nods.iter().copied() {
+            let st = self.ndfa.state(nod);
+            lbl = match (lbl, st.label) {
+                (Option::Some(v1), Option::Some(v2)) => Some(v1.min(v2)),
+                (Option::None, Option::Some(v2)) => Some(v2),
+                (Option::Some(v1), Option::None) => Some(v1),
+                _ => None,
+            };
+        }
+        self.state_mut(id).label = lbl;
+
         // Collect all edge labels
         let mut labels: BTreeSet<usize> = BTreeSet::new();
         for node in nods.iter().copied() {
@@ -287,7 +302,7 @@ impl<'a> ToDfa<'a> {
         &mut self.states[id]
     }
 
-    fn set_to_state(&mut self, mut nods: &mut BTreeSet<usize>) -> SetToState {
+    fn set_to_state(&mut self, nods: &mut BTreeSet<usize>) -> SetToState {
         self.expand_epsilon(nods);
         if let Some(id) = self.cache.get(&nods) {
             return SetToState::Exists(*id);
@@ -323,6 +338,7 @@ impl<'a> ToDfa<'a> {
     fn alloc_state(&mut self) -> usize {
         let id = self.states.len();
         self.states.push(dfa::State {
+            label: None,
             edges: Vec::new(),
             default: Option::None,
         });
@@ -358,11 +374,11 @@ impl<'a> ToDfa<'a> {
     }
 }
 
-pub struct AlmostMealyMachineAsTxt<'a> {
+pub struct AlmostMooreMachineAsTxt<'a> {
     m: &'a AlmostMooreMachine,
 }
 
-impl<'a> Display for AlmostMealyMachineAsTxt<'a> {
+impl<'a> Display for AlmostMooreMachineAsTxt<'a> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "INITIAL: {}", self.m.initial)?;
         for (i, nod) in self.m.states.iter().enumerate() {
