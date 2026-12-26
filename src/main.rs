@@ -104,12 +104,17 @@ fn main() -> Result<(), ErrMsg> {
         // lookup that edge
         let c = chrs.next().map(|c| c as usize).unwrap_or(0);
 
+        if let Some(lbl) = &machine.states[id].label {
+            println!("MARK {lbl}");
+        }
+
         let st = &machine.states[id];
         for edge in st.edges.iter() {
             if edge.when != c as usize {
                 continue;
             }
 
+            println!("ACCEPT '{}'", char::from_u32(c as u32).unwrap());
             println!("GOTO {}", edge.to);
             id = edge.to;
 
@@ -121,6 +126,7 @@ fn main() -> Result<(), ErrMsg> {
             break;
         };
 
+        println!("ACCEPT '{}'", char::from_u32(c as u32).unwrap());
         println!("GOTO {}", def.to);
         id = def.to;
     }
