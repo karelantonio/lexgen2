@@ -49,9 +49,6 @@ impl AlmostMooreMachine {
             if !st.isfinal {
                 continue;
             }
-            st.isfinal = false;
-
-            st.edges.push(Edge::epsilon(self.initial));
             assert!(st.label.is_none());
             st.label = Some(label);
         }
