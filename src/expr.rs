@@ -123,15 +123,7 @@ fn parse_atoms(mut s: Chars) -> Result<(Atom, Chars), &'static str> {
             let Some(chr) = s.next() else {
                 return Err("Found empty escape sequence");
             };
-            atms.push(Atom::Char(if chr == '\n' {
-                '\n'
-            } else if chr == '\r' {
-                '\r'
-            } else if chr == '\t' {
-                '\t'
-            } else {
-                chr
-            }));
+            atms.push(Atom::Char(escaped(chr)));
         } else if c == '[' {
             // Start of a class
 
@@ -256,6 +248,14 @@ fn class_item(mut s: Chars) -> Result<(ClassItem, Chars), &'static str> {
     match s.next() {
         Some(']') | Option::None => Ok((ClassItem::Done, copy)),
         Some(c) => {
+            // Check if is escaped
+            if c == '\\' {
+                let Some(c) = s.next() else {
+                    return Err("escape sequence at end of text");
+                };
+                return Ok((ClassItem::Single(escaped(c)), s));
+            }
+
             let copy = s.clone();
             // TODO: Add support for escaped sequences
             if let Some('-') = s.next() {
@@ -268,6 +268,18 @@ fn class_item(mut s: Chars) -> Result<(ClassItem, Chars), &'static str> {
                 Ok((ClassItem::Single(c), copy))
             }
         }
+    }
+}
+
+fn escaped(c: char) -> char {
+    if c == '\n' {
+        '\n'
+    } else if c == '\r' {
+        '\r'
+    } else if c == '\t' {
+        '\t'
+    } else {
+        c
     }
 }
 

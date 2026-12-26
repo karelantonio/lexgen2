@@ -11,8 +11,6 @@ use std::{
 
 use getopt::{Item, Parser, argh, opth, optvh};
 
-use crate::ndfa::Edge;
-
 fn main() -> Result<(), ErrMsg> {
     let cmd = Parser::new([
         opth('h', "Print this help message"),
@@ -69,14 +67,6 @@ fn main() -> Result<(), ErrMsg> {
 
     // Build the automata
     let mut machine = ndfa::AlmostMooreMachine::new();
-    // recognize the end of file
-    let done = machine.new_state();
-    machine.state_mut(done).isfinal = true;
-    machine.state_mut(machine.initial).edges.push(Edge {
-        to: done,
-        when: 0,
-        epsilon: false,
-    });
     for (i, rule) in rules.into_iter().enumerate() {
         let ex = expr::parse_expr(rule.rule).map_err(|e| ErrMsg {
             msg: format!("{e}: {}", rule.rule),

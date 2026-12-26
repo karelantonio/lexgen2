@@ -383,8 +383,11 @@ impl<'a> Display for AlmostMooreMachineAsTxt<'a> {
         writeln!(f, "INITIAL: {}", self.m.initial)?;
         for (i, nod) in self.m.states.iter().enumerate() {
             writeln!(f, "STATE {i}:")?;
+            if nod.isfinal {
+                writeln!(f, "\tFINAL")?;
+            }
             if let Some(lbl) = &nod.label {
-                write!(f, "\tLABEL {}", lbl)?;
+                writeln!(f, "\tLABEL {}", lbl)?;
             }
             for edge in nod.edges.iter() {
                 if edge.epsilon {
