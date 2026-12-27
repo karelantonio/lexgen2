@@ -2,6 +2,7 @@ mod dfa;
 mod exgen;
 mod expr;
 mod ndfa;
+mod opt;
 mod rules;
 
 use std::{
@@ -26,6 +27,11 @@ fn main() -> Result<(), ErrMsg> {
             "TEST",
             "Simulate the final automata against the given string",
         ),
+        optvh(
+            'p',
+            "PASSES",
+            "Number (non-negative) of optimization passes to reduce equivalent states, default 1",
+        ),
         argh("file", "File containing the rules"),
     ]);
 
@@ -33,6 +39,7 @@ fn main() -> Result<(), ErrMsg> {
     let mut print_ndfa = false;
     let mut sim = Option::None;
     let mut exlang = Option::None;
+    let mut passes = 1usize;
 
     for opt in cmd.parse() {
         match opt {
@@ -49,6 +56,11 @@ fn main() -> Result<(), ErrMsg> {
                     return Err(warn_usage(&cmd, format!("unknown language: {ex}")));
                 };
                 exlang = Some(ex);
+            }
+            Item::Opt('p', num) => {
+                passes = num
+                    .parse::<usize>()
+                    .map_err(|_| warn_usage(&cmd, "invalid argument provided to -p".into()))?;
             }
             Item::Arg(arg) if fname.is_none() => fname = Option::Some(arg),
             Item::Arg(arg) => {
@@ -91,12 +103,14 @@ fn main() -> Result<(), ErrMsg> {
         eprintln!("Non deterministic automata:\n{}", machine.repr());
     }
 
-    // // Convert to DFA
+    // Convert to DFA
     let machine = machine.to_dfa();
+
+    // Optimize
+    let machine = opt::reduce_eqv(&machine, passes);
 
     // // Print the machine
     println!("{}", machine.repr());
-
     if let Some(sim) = sim {
         simulate(&machine, &sim);
     }
