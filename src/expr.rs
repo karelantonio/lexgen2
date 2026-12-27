@@ -139,7 +139,7 @@ fn parse_atoms(mut s: Chars) -> Result<(Atom, Chars), &'static str> {
             let (sub, rem) = parse_atoms(s)?;
             s = rem;
             let Some(')') = s.next() else {
-                return Err("Expected ]");
+                return Err("Expected )");
             };
             atms.push(sub);
         } else if c == ']' {
