@@ -32,6 +32,7 @@ fn main() -> Result<(), ErrMsg> {
             "PASSES",
             "Number (non-negative) of optimization passes to reduce equivalent states, default 1",
         ),
+        opth('t', "Print the final dfa as readable text"),
         argh("file", "File containing the rules"),
     ]);
 
@@ -40,6 +41,7 @@ fn main() -> Result<(), ErrMsg> {
     let mut sim = Option::None;
     let mut exlang = Option::None;
     let mut passes = 1usize;
+    let mut repr = MachineReprFormat::AdjList;
 
     for opt in cmd.parse() {
         match opt {
@@ -61,6 +63,9 @@ fn main() -> Result<(), ErrMsg> {
                 passes = num
                     .parse::<usize>()
                     .map_err(|_| warn_usage(&cmd, "invalid argument provided to -p".into()))?;
+            }
+            Item::Opt('t', _) => {
+                repr = MachineReprFormat::Text;
             }
             Item::Arg(arg) if fname.is_none() => fname = Option::Some(arg),
             Item::Arg(arg) => {
@@ -109,8 +114,14 @@ fn main() -> Result<(), ErrMsg> {
     // Optimize
     let machine = opt::reduce_eqv(&machine, passes);
 
-    // // Print the machine
-    println!("{}", machine.repr());
+    // Print the machine
+    let displ: &dyn Display = match repr {
+        MachineReprFormat::Text => &machine.repr(),
+        MachineReprFormat::AdjList => &machine.adjlist(),
+    };
+
+    println!("{displ}");
+
     if let Some(sim) = sim {
         simulate(&machine, &sim);
     }
@@ -156,6 +167,11 @@ fn simulate(machine: &dfa::MooreMachine, txt: &str) {
         println!("GOTO {}", def.to);
         id = def.to;
     }
+}
+
+enum MachineReprFormat {
+    Text,
+    AdjList,
 }
 
 fn warn_usage(cmd: &Parser, msg: String) -> ErrMsg {

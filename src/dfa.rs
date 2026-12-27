@@ -28,6 +28,10 @@ impl MooreMachine {
     pub fn repr(&self) -> MooreMachineAsTxt<'_> {
         MooreMachineAsTxt { m: self }
     }
+
+    pub fn adjlist(&self) -> MooreMachineAsAdjList<'_> {
+        MooreMachineAsAdjList { m: self }
+    }
 }
 
 pub struct MooreMachineAsTxt<'a> {
@@ -55,6 +59,41 @@ impl<'a> Display for MooreMachineAsTxt<'a> {
             } else {
                 writeln!(f, "\tDEFAULT ABORT")?;
             }
+        }
+
+        Ok(())
+    }
+}
+
+pub struct MooreMachineAsAdjList<'a> {
+    m: &'a MooreMachine,
+}
+
+impl<'a> Display for MooreMachineAsAdjList<'a> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(
+            f,
+            "initial:{};total:{}",
+            self.m.initial,
+            self.m.states.len()
+        )?;
+        for st in self.m.states.iter() {
+            // first the label
+            if let Some(lbl) = st.label {
+                write!(f, "{lbl}")?;
+            }
+
+            // then the edges
+            for edge in st.edges.iter() {
+                write!(f, ";{}:{}", edge.when, edge.to)?;
+            }
+
+            // the last one is the default one
+            if let Some(def) = &st.default {
+                write!(f, ";:{}", def.to)?;
+            }
+
+            writeln!(f, "")?;
         }
 
         Ok(())
