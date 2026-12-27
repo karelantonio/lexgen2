@@ -111,6 +111,11 @@ fn main() -> Result<(), ErrMsg> {
     // Convert to DFA
     let machine = machine.to_dfa();
 
+    // warn if machine accepts empty string
+    if machine.states[machine.initial].label.is_some() {
+        eprintln!("WARNING: Machine accepts empty string, programs WILL hang on invalid input");
+    }
+
     // Optimize
     let machine = opt::reduce_eqv(&machine, passes);
 
