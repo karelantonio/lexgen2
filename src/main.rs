@@ -20,7 +20,7 @@ fn main() -> Result<(), ErrMsg> {
         optvh(
             'e',
             "LANG",
-            "Write to stderr a small example in the given language (Possible languages: C)",
+            "Write to stdout a small example in the given language (Possible languages: C)",
         ),
         optvh(
             's',
@@ -119,6 +119,12 @@ fn main() -> Result<(), ErrMsg> {
     // Optimize
     let machine = opt::reduce_eqv(&machine, passes);
 
+    //
+    if let Some(ex) = exlang {
+        println!("{}", exgen::display(ex.as_ref(), &machine, &rules));
+        return Ok(());
+    }
+
     // Print the machine
     let displ: &dyn Display = match repr {
         MachineReprFormat::Text => &machine.repr(),
@@ -129,10 +135,6 @@ fn main() -> Result<(), ErrMsg> {
 
     if let Some(sim) = sim {
         simulate(&machine, &sim);
-    }
-
-    if let Some(ex) = exlang {
-        eprintln!("{}", exgen::display(ex.as_ref(), &machine, &rules));
     }
 
     // Ok(())
